@@ -1,11 +1,52 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import {
+  isIpBlocked,
+  logLoginAttempt,
+  checkAndMitigate,
+} from "@/lib/brute-force";
+
+/** Ambil IP asli dari header request (mendukung reverse proxy). */
+function getClientIp(request: NextRequest): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
+    request.headers.get("x-real-ip") ??
+    "unknown"
+  );
+}
 
 export async function POST(request: NextRequest) {
-  try {
-    let email = "";
-    let password = "";
+  const ip = getClientIp(request);
+  const userAgent = request.headers.get("user-agent") ?? undefined;
 
+  // ── 1. Cek apakah IP sedang diblokir ───────────────────────
+  const blockStatus = await isIpBlocked(ip);
+  if (blockStatus.isBlocked) {
+    // Catat ke log sebagai percobaan yang diblokir
+    const bodyClone = request.clone();
+    let email = "unknown";
+    try {
+      const b = await bodyClone.json();
+      email = String(b.email ?? "").trim();
+    } catch {
+      /* abaikan error parsing */
+    }
+
+    await logLoginAttempt({ ip_address: ip, email, status: "blocked", user_agent: userAgent });
+
+    return NextResponse.json(
+      {
+        error: `Terlalu banyak percobaan gagal. IP kamu diblokir sementara. Coba lagi dalam ${blockStatus.remainingSeconds} detik.`,
+      },
+      { status: 429 }
+    );
+  }
+
+  // ── 2. Parse body request ───────────────────────────────────
+  let email = "";
+  let password = "";
+
+  try {
     const contentType = request.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
       const body = await request.json();
@@ -16,41 +57,62 @@ export async function POST(request: NextRequest) {
       email = String(formData.get("email") ?? "").trim();
       password = String(formData.get("password") ?? "");
     }
-
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: "Email dan password wajib diisi." },
-        { status: 400 }
-      );
-    }
-
-    const supabase = await createClient();
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (error) {
-      return NextResponse.json(
-        { error: error.message || "Email atau password salah." },
-        { status: 401 }
-      );
-    }
-
-    return NextResponse.json(
-      {
-        message: "Login berhasil.",
-        user: {
-          id: data.user.id,
-          email: data.user.email,
-        },
-      },
-      { status: 200 }
-    );
   } catch {
     return NextResponse.json(
-      { error: "Terjadi kesalahan pada server." },
-      { status: 500 }
+      { error: "Format request tidak valid." },
+      { status: 400 }
     );
   }
+
+  if (!email || !password) {
+    return NextResponse.json(
+      { error: "Email dan password wajib diisi." },
+      { status: 400 }
+    );
+  }
+
+  // ── 3. Coba login ke Supabase Auth ──────────────────────────
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (error) {
+    // Login gagal → catat log lalu cek threshold
+    await logLoginAttempt({
+      ip_address: ip,
+      email,
+      status: "failed",
+      user_agent: userAgent,
+    });
+
+    // checkAndMitigate berjalan di background — tidak perlu await penuh
+    // agar response tidak lambat, tapi kita await agar log selesai sebelum reply
+    await checkAndMitigate(ip, email);
+
+    return NextResponse.json(
+      { error: "Email atau password salah." },
+      { status: 401 }
+    );
+  }
+
+  // ── 4. Login berhasil ───────────────────────────────────────
+  await logLoginAttempt({
+    ip_address: ip,
+    email,
+    status: "success",
+    user_agent: userAgent,
+  });
+
+  return NextResponse.json(
+    {
+      message: "Login berhasil.",
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+      },
+    },
+    { status: 200 }
+  );
 }

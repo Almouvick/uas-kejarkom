@@ -12,8 +12,11 @@ import {
   ShieldAlert,
   ShieldCheck,
   UserCheck,
+  XCircle,
+  Ban,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 
 export const instant = false;
 
@@ -22,64 +25,75 @@ function formatDate(iso?: string | null) {
   return new Intl.DateTimeFormat("id-ID", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "Asia/Jakarta",
   }).format(new Date(iso));
+}
+
+function StatusBadge({ status }: { status: string }) {
+  if (status === "success") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+        <CheckCircle2 className="h-3 w-3" /> Berhasil
+      </span>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-300">
+        <XCircle className="h-3 w-3" /> Gagal
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-0.5 text-[11px] font-medium text-orange-300">
+      <Ban className="h-3 w-3" /> Diblokir
+    </span>
+  );
 }
 
 export default async function DashboardPage() {
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
 
-  if (!claimsData?.claims) {
-    redirect("/login");
-  }
+  if (!claimsData?.claims) redirect("/login");
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    redirect("/login");
-  }
+  if (!user) redirect("/login");
 
   const displayName =
     (user.user_metadata?.full_name as string | undefined) ||
     user.email?.split("@")[0] ||
     "Pengguna";
 
-  const statusCards = [
-    {
-      label: "Autentikasi",
-      value: "Supabase Auth",
-      badge: "Aktif",
-      badgeColor: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-      icon: UserCheck,
-      description: "Sesi login diverifikasi melalui cookie SSR.",
-    },
-    {
-      label: "Rate Limiting",
-      value: "Siap Dipasang",
-      badge: "Tahap Berikutnya",
-      badgeColor: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-      icon: ShieldAlert,
-      description: "Pembatasan percobaan login per alamat IP.",
-    },
-    {
-      label: "Account Lockout",
-      value: "Siap Dipasang",
-      badge: "Tahap Berikutnya",
-      badgeColor: "border-amber-500/30 bg-amber-500/10 text-amber-300",
-      icon: Lock,
-      description: "Kunci akun sementara setelah gagal beruntun.",
-    },
-    {
-      label: "Alert Telegram",
-      value: "Belum Terhubung",
-      badge: "Tahap Berikutnya",
-      badgeColor: "border-zinc-700 bg-zinc-800/80 text-zinc-300",
-      icon: Bell,
-      description: "Notifikasi real-time ke bot Telegram saat serangan.",
-    },
-  ];
+  // Ambil data log & blocked IPs langsung dari server component
+  const db = createServiceClient();
+  const now = new Date().toISOString();
+
+  const [logsResult, blockedResult] = await Promise.all([
+    db
+      .from("login_logs")
+      .select("id, ip_address, email, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100),
+    db
+      .from("blocked_ips")
+      .select("ip_address, reason, blocked_at, unblock_at")
+      .gt("unblock_at", now)
+      .order("blocked_at", { ascending: false }),
+  ]);
+
+  const logs = logsResult.data ?? [];
+  const blockedIps = blockedResult.data ?? [];
+
+  const stats = {
+    total: logs.length,
+    success: logs.filter((l) => l.status === "success").length,
+    failed: logs.filter((l) => l.status === "failed").length,
+    blocked: logs.filter((l) => l.status === "blocked").length,
+  };
 
   const roadmapItems = [
     {
@@ -88,24 +102,24 @@ export default async function DashboardPage() {
       done: true,
     },
     {
-      title: "Dashboard & Proteksi Route dengan Next.js Proxy",
+      title: "Dashboard & Proteksi Route dengan Next.js Middleware",
       status: "Selesai",
       done: true,
     },
     {
       title: "Pencatatan Log Percobaan Login (IP, Email, Waktu, Status)",
-      status: "Selanjutnya",
-      done: false,
+      status: "Selesai",
+      done: true,
     },
     {
-      title: "Deteksi Brute Force + Rate Limiting + Account Lockout",
-      status: "Selanjutnya",
-      done: false,
+      title: "Deteksi Brute Force + Blokir IP Otomatis",
+      status: "Selesai",
+      done: true,
     },
     {
       title: "Notifikasi Real-Time ke Bot Telegram",
-      status: "Selanjutnya",
-      done: false,
+      status: "Selesai",
+      done: true,
     },
   ];
 
@@ -128,31 +142,25 @@ export default async function DashboardPage() {
             <LayoutDashboard className="h-4 w-4 text-emerald-400" />
             Overview
           </div>
-          <div className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm text-zinc-500">
-            <span className="flex items-center gap-3">
-              <Activity className="h-4 w-4" />
-              Log Login
-            </span>
-            <span className="rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px]">
-              Soon
+          <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-400">
+            <Activity className="h-4 w-4" />
+            Log Login
+            <span className="ml-auto rounded-md border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
+              {stats.total}
             </span>
           </div>
-          <div className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm text-zinc-500">
-            <span className="flex items-center gap-3">
-              <ShieldAlert className="h-4 w-4" />
-              Brute Force
-            </span>
-            <span className="rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px]">
-              Soon
+          <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-400">
+            <ShieldAlert className="h-4 w-4" />
+            IP Diblokir
+            <span className="ml-auto rounded-md border border-orange-700/40 bg-orange-900/30 px-1.5 py-0.5 text-[10px] text-orange-300">
+              {blockedIps.length}
             </span>
           </div>
-          <div className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm text-zinc-500">
-            <span className="flex items-center gap-3">
-              <Bell className="h-4 w-4" />
-              Alert Telegram
-            </span>
-            <span className="rounded-md border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px]">
-              Soon
+          <div className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-400">
+            <Bell className="h-4 w-4" />
+            Alert Telegram
+            <span className="ml-auto rounded-md border border-emerald-700/40 bg-emerald-900/30 px-1.5 py-0.5 text-[10px] text-emerald-300">
+              Aktif
             </span>
           </div>
         </nav>
@@ -174,22 +182,16 @@ export default async function DashboardPage() {
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main */}
       <div className="flex flex-1 flex-col">
         {/* Topbar */}
         <header className="flex items-center justify-between border-b border-zinc-800/80 bg-zinc-900/30 px-6 py-4 backdrop-blur">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 lg:hidden">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <div>
-              <h1 className="text-lg font-semibold text-white">Dashboard</h1>
-              <p className="text-xs text-zinc-400">
-                Wadah Web Login — Proyek UAS Keamanan Jaringan & Komputer
-              </p>
-            </div>
+          <div>
+            <h1 className="text-lg font-semibold text-white">Dashboard</h1>
+            <p className="text-xs text-zinc-400">
+              Brute Force Detector — Proyek UAS Keamanan Jaringan & Komputer
+            </p>
           </div>
-
           <div className="flex items-center gap-3">
             <span className="hidden items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300 sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -198,10 +200,9 @@ export default async function DashboardPage() {
             <form action="/api/auth/logout" method="post" className="lg:hidden">
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-red-500/40 hover:text-red-300"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300"
               >
-                <LogOut className="h-3.5 w-3.5" />
-                Keluar
+                <LogOut className="h-3.5 w-3.5" /> Keluar
               </button>
             </form>
           </div>
@@ -219,9 +220,8 @@ export default async function DashboardPage() {
                   Selamat datang, {displayName}
                 </h2>
                 <p className="mt-1 text-sm text-zinc-400">
-                  Kamu berhasil masuk menggunakan autentikasi Supabase. Halaman
-                  ini terlindungi dan hanya bisa diakses oleh pengguna yang
-                  sudah login.
+                  Sistem deteksi brute force aktif. Setiap percobaan login
+                  dipantau secara real-time.
                 </p>
               </div>
               <div className="shrink-0 rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-3 font-mono text-xs text-zinc-400">
@@ -230,7 +230,7 @@ export default async function DashboardPage() {
                   <span>uas-kejarkom</span>
                 </div>
                 <div className="mt-1 text-[11px] text-zinc-500">
-                  Endpoint: POST /api/auth/login
+                  Threshold: 5 gagal / 60 detik → blokir 5 menit
                 </div>
               </div>
             </div>
@@ -238,111 +238,202 @@ export default async function DashboardPage() {
 
           {/* Stat Cards */}
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {statusCards.map((card) => {
+            {[
+              {
+                label: "Total Percobaan",
+                value: stats.total,
+                icon: Activity,
+                color: "text-zinc-300",
+                bg: "border-zinc-800 bg-zinc-950",
+              },
+              {
+                label: "Login Berhasil",
+                value: stats.success,
+                icon: UserCheck,
+                color: "text-emerald-400",
+                bg: "border-emerald-500/20 bg-emerald-950/30",
+              },
+              {
+                label: "Login Gagal",
+                value: stats.failed,
+                icon: XCircle,
+                color: "text-red-400",
+                bg: "border-red-500/20 bg-red-950/30",
+              },
+              {
+                label: "IP Diblokir",
+                value: blockedIps.length,
+                icon: Lock,
+                color: "text-orange-400",
+                bg: "border-orange-500/20 bg-orange-950/30",
+              },
+            ].map((card) => {
               const Icon = card.icon;
               return (
                 <div
                   key={card.label}
-                  className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5"
+                  className={`rounded-2xl border p-5 ${card.bg}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-300">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${card.badgeColor}`}
-                    >
-                      {card.badge}
-                    </span>
-                  </div>
-                  <p className="mt-4 text-xs text-zinc-400">{card.label}</p>
-                  <p className="mt-0.5 text-lg font-semibold text-white">
+                  <Icon className={`h-5 w-5 ${card.color}`} />
+                  <p className="mt-3 text-3xl font-bold text-white">
                     {card.value}
                   </p>
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-500">
-                    {card.description}
-                  </p>
+                  <p className="mt-1 text-xs text-zinc-400">{card.label}</p>
                 </div>
               );
             })}
           </section>
 
-          {/* Bottom 2 columns */}
-          <section className="grid gap-6 lg:grid-cols-2">
-            {/* Session Info */}
-            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
-              <div className="mb-4 flex items-center gap-2.5">
-                <KeyRound className="h-4 w-4 text-emerald-400" />
+          {/* Log Table + Blocked IPs */}
+          <section className="grid gap-6 lg:grid-cols-3">
+            {/* Log Table (2/3 lebar) */}
+            <div className="lg:col-span-2 rounded-2xl border border-zinc-800/80 bg-zinc-900/60">
+              <div className="flex items-center gap-2.5 border-b border-zinc-800/80 px-5 py-4">
+                <Activity className="h-4 w-4 text-emerald-400" />
                 <h3 className="text-sm font-semibold text-white">
-                  Informasi Sesi Akun
+                  Log Percobaan Login Terbaru
                 </h3>
+                <span className="ml-auto text-xs text-zinc-500">
+                  {stats.total} entri
+                </span>
               </div>
 
-              <dl className="divide-y divide-zinc-800/80 text-sm">
-                <div className="flex items-center justify-between py-3">
-                  <dt className="text-zinc-400">Email</dt>
-                  <dd className="font-medium text-zinc-100">{user.email}</dd>
-                </div>
-                <div className="flex items-center justify-between gap-4 py-3">
-                  <dt className="text-zinc-400">User ID</dt>
-                  <dd className="truncate font-mono text-xs text-zinc-300">
-                    {user.id}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between py-3">
-                  <dt className="text-zinc-400">Login Terakhir</dt>
-                  <dd className="text-zinc-200">
-                    {formatDate(user.last_sign_in_at)}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between py-3">
-                  <dt className="text-zinc-400">Akun Dibuat</dt>
-                  <dd className="text-zinc-200">
-                    {formatDate(user.created_at)}
-                  </dd>
-                </div>
-              </dl>
+              <div className="overflow-x-auto">
+                {logs.length === 0 ? (
+                  <div className="px-5 py-10 text-center text-sm text-zinc-500">
+                    Belum ada percobaan login yang tercatat.
+                  </div>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-zinc-800/60 text-left text-xs uppercase tracking-wider text-zinc-500">
+                        <th className="px-5 py-3">Waktu</th>
+                        <th className="px-5 py-3">IP</th>
+                        <th className="px-5 py-3">Email</th>
+                        <th className="px-5 py-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800/40">
+                      {logs.map((log) => (
+                        <tr
+                          key={log.id}
+                          className="hover:bg-zinc-800/30 transition-colors"
+                        >
+                          <td className="px-5 py-3 font-mono text-xs text-zinc-400 whitespace-nowrap">
+                            {formatDate(log.created_at)}
+                          </td>
+                          <td className="px-5 py-3 font-mono text-xs text-zinc-300">
+                            {log.ip_address}
+                          </td>
+                          <td className="px-5 py-3 text-xs text-zinc-300 max-w-[160px] truncate">
+                            {log.email}
+                          </td>
+                          <td className="px-5 py-3">
+                            <StatusBadge status={log.status} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
             </div>
 
-            {/* Roadmap */}
-            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-6">
-              <div className="mb-4 flex items-center gap-2.5">
-                <Clock className="h-4 w-4 text-emerald-400" />
-                <h3 className="text-sm font-semibold text-white">
-                  Progress Modul Proyek UAS
-                </h3>
+            {/* Right column */}
+            <div className="space-y-6">
+              {/* IP yang diblokir */}
+              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60">
+                <div className="flex items-center gap-2.5 border-b border-zinc-800/80 px-5 py-4">
+                  <ShieldAlert className="h-4 w-4 text-orange-400" />
+                  <h3 className="text-sm font-semibold text-white">
+                    IP Aktif Diblokir
+                  </h3>
+                  <span className="ml-auto text-xs text-zinc-500">
+                    {blockedIps.length}
+                  </span>
+                </div>
+
+                {blockedIps.length === 0 ? (
+                  <div className="px-5 py-6 text-center text-xs text-zinc-500">
+                    Tidak ada IP yang sedang diblokir.
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-zinc-800/40">
+                    {blockedIps.map((b) => (
+                      <li key={b.ip_address} className="px-5 py-3">
+                        <p className="font-mono text-xs font-semibold text-orange-300">
+                          {b.ip_address}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-500">
+                          {b.reason}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-600">
+                          Buka blokir: {formatDate(b.unblock_at)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
-              <ul className="space-y-3">
-                {roadmapItems.map((item) => (
-                  <li
-                    key={item.title}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-950/50 px-3.5 py-2.5 text-sm"
-                  >
-                    <span className="flex items-center gap-2.5">
+              {/* Informasi Sesi */}
+              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5">
+                <div className="mb-3 flex items-center gap-2.5">
+                  <KeyRound className="h-4 w-4 text-emerald-400" />
+                  <h3 className="text-sm font-semibold text-white">
+                    Sesi Akun
+                  </h3>
+                </div>
+                <dl className="divide-y divide-zinc-800/60 text-xs">
+                  <div className="flex justify-between gap-2 py-2">
+                    <dt className="text-zinc-400">Email</dt>
+                    <dd className="truncate text-zinc-200 max-w-[150px]">{user.email}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2 py-2">
+                    <dt className="text-zinc-400">Login Terakhir</dt>
+                    <dd className="text-zinc-200">
+                      {formatDate(user.last_sign_in_at)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2 py-2">
+                    <dt className="text-zinc-400">Akun Dibuat</dt>
+                    <dd className="text-zinc-200">
+                      {formatDate(user.created_at)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              {/* Progress UAS */}
+              <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5">
+                <div className="mb-3 flex items-center gap-2.5">
+                  <Clock className="h-4 w-4 text-emerald-400" />
+                  <h3 className="text-sm font-semibold text-white">
+                    Progress UAS
+                  </h3>
+                </div>
+                <ul className="space-y-2">
+                  {roadmapItems.map((item) => (
+                    <li
+                      key={item.title}
+                      className="flex items-start gap-2 text-xs"
+                    >
                       <CheckCircle2
-                        className={`h-4 w-4 shrink-0 ${
+                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
                           item.done ? "text-emerald-400" : "text-zinc-600"
                         }`}
                       />
                       <span
-                        className={item.done ? "text-zinc-100" : "text-zinc-400"}
+                        className={
+                          item.done ? "text-zinc-200" : "text-zinc-500"
+                        }
                       >
                         {item.title}
                       </span>
-                    </span>
-                    <span
-                      className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                        item.done
-                          ? "bg-emerald-500/10 text-emerald-300"
-                          : "bg-zinc-800 text-zinc-400"
-                      }`}
-                    >
-                      {item.status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </section>
         </main>
