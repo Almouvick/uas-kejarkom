@@ -16,13 +16,16 @@ import { sendTelegramAlert, buildBruteForceAlert } from "@/lib/telegram";
 
 // ── Konfigurasi deteksi ──────────────────────────────────────
 /** Berapa kali gagal dalam satu jendela waktu sebelum dianggap serangan */
-const FAIL_THRESHOLD = 5;
+export const FAIL_THRESHOLD = 5;
+
+/** Mulai tampilkan peringatan sisa percobaan saat tinggal sekian */
+export const WARN_THRESHOLD = 2;
 
 /** Jendela waktu (detik) untuk menghitung percobaan gagal */
-const WINDOW_SECONDS = 60;
+export const WINDOW_SECONDS = 60;
 
 /** Lama blokir IP (detik) setelah terdeteksi sebagai serangan */
-const BLOCK_DURATION_SECONDS = 300; // 5 menit
+export const BLOCK_DURATION_SECONDS = 300; // 5 menit
 // ────────────────────────────────────────────────────────────
 
 export type LoginStatus = "success" | "failed" | "blocked";
@@ -97,11 +100,12 @@ export async function isIpBlocked(ip: string): Promise<BlockedCheckResult> {
  * Kalau iya: blokir IP dan kirim alert Telegram.
  *
  * Dipanggil hanya setelah login gagal.
+ * Mengembalikan jumlah percobaan gagal dan apakah IP baru saja diblokir.
  */
 export async function checkAndMitigate(
   ip: string,
   email: string
-): Promise<void> {
+): Promise<{ failCount: number; blocked: boolean }> {
   const db = createServiceClient();
 
   // Hitung percobaan gagal dalam window terakhir
@@ -118,7 +122,7 @@ export async function checkAndMitigate(
 
   if (countError) {
     console.error("[BruteForce] Gagal hitung percobaan:", countError.message);
-    return;
+    return { failCount: 0, blocked: false };
   }
 
   const failCount = count ?? 0;
@@ -127,7 +131,7 @@ export async function checkAndMitigate(
   );
 
   if (failCount < FAIL_THRESHOLD) {
-    return; // Belum mencapai threshold, tidak ada tindakan
+    return { failCount, blocked: false };
   }
 
   // Sudah melewati threshold → blokir IP
@@ -147,7 +151,7 @@ export async function checkAndMitigate(
 
   if (blockError) {
     console.error("[BruteForce] Gagal blokir IP:", blockError.message);
-    return;
+    return { failCount, blocked: false };
   }
 
   console.log(
@@ -164,4 +168,6 @@ export async function checkAndMitigate(
   });
 
   await sendTelegramAlert(message);
+
+  return { failCount, blocked: true };
 }
