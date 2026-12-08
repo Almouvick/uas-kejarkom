@@ -6,11 +6,17 @@ import {
   checkAndMitigate,
 } from "@/lib/brute-force";
 
-/** Ambil IP asli dari header request (mendukung reverse proxy). */
+/** Ambil IP asli dari header request (mendukung reverse proxy Vercel). */
 function getClientIp(request: NextRequest): string {
+  // Vercel menyediakan x-forwarded-for, ambil IP pertama (IP asli client)
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const ip = forwarded.split(",")[0].trim();
+    if (ip) return ip;
+  }
   return (
-    request.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
     request.headers.get("x-real-ip") ??
+    request.headers.get("cf-connecting-ip") ?? // Cloudflare
     "unknown"
   );
 }

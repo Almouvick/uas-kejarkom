@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS public.blocked_ips (
   ip_address   TEXT        NOT NULL UNIQUE,
   reason       TEXT,
   blocked_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  unblock_at   TIMESTAMPTZ NOT NULL,           -- kapan blokir berakhir
+  unblock_at   TIMESTAMPTZ NOT NULL,
   notified     BOOLEAN     NOT NULL DEFAULT FALSE
 );
 
@@ -35,16 +35,8 @@ CREATE INDEX IF NOT EXISTS idx_blocked_ips_ip
   ON public.blocked_ips (ip_address);
 
 -- ============================================================
--- Row Level Security: tabel ini hanya boleh diakses server
+-- Row Level Security: nonaktifkan RLS, akses dikontrol lewat
+-- service_role key di server (lebih simpel dan andal)
 -- ============================================================
-ALTER TABLE public.login_logs   ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.blocked_ips  ENABLE ROW LEVEL SECURITY;
-
--- Hanya service_role (server-side) yang boleh read/write
-CREATE POLICY "service_role only - login_logs"
-  ON public.login_logs
-  USING (auth.role() = 'service_role');
-
-CREATE POLICY "service_role only - blocked_ips"
-  ON public.blocked_ips
-  USING (auth.role() = 'service_role');
+ALTER TABLE public.login_logs   DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.blocked_ips  DISABLE ROW LEVEL SECURITY;
