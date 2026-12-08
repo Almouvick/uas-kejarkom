@@ -18,7 +18,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
-export const instant = false;
+export const dynamic = "force-dynamic";
 
 function formatDate(iso?: string | null) {
   if (!iso) return "-";
