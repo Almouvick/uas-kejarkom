@@ -15,10 +15,10 @@ import {
   XCircle,
   Ban,
 } from "lucide-react";
+export const instant = false;
+
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-
-export const dynamic = "force-dynamic";
 
 function formatDate(iso?: string | null) {
   if (!iso) return "-";
