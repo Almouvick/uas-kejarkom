@@ -3,7 +3,6 @@
 import { useState } from "react";
 import {
   AlertCircle,
-  AlertTriangle,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -24,13 +23,11 @@ export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [warning, setWarning] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    setWarning(null);
     setSuccess(null);
     setLoading(true);
 
@@ -52,9 +49,6 @@ export default function LoginForm() {
 
       if (!res.ok) {
         setError(data.error || "Autentikasi gagal. Coba lagi.");
-        if (data.warning) {
-          setWarning(data.warning);
-        }
         return;
       }
 
@@ -76,7 +70,6 @@ export default function LoginForm() {
   function switchMode(nextMode: Mode) {
     setMode(nextMode);
     setError(null);
-    setWarning(null);
     setSuccess(null);
   }
 
@@ -123,21 +116,14 @@ export default function LoginForm() {
       </div>
 
       {error && (
-        <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-sm text-red-300">
+        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-sm text-red-300">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
           <span>{error}</span>
         </div>
       )}
 
-      {warning && (
-        <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-sm text-amber-300">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-          <span>{warning}</span>
-        </div>
-      )}
-
       {success && (
-        <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-sm text-emerald-300">
+        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-sm text-emerald-300">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
           <span>{success}</span>
         </div>

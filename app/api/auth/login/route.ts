@@ -4,14 +4,10 @@ import {
   isIpBlocked,
   logLoginAttempt,
   checkAndMitigate,
-  FAIL_THRESHOLD,
-  WARN_THRESHOLD,
-  BLOCK_DURATION_SECONDS,
 } from "@/lib/brute-force";
 
 /** Ambil IP asli dari header request (mendukung reverse proxy Vercel). */
 function getClientIp(request: NextRequest): string {
-  // Vercel menyediakan x-forwarded-for, ambil IP pertama (IP asli client)
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
     const ip = forwarded.split(",")[0].trim();
@@ -19,7 +15,7 @@ function getClientIp(request: NextRequest): string {
   }
   return (
     request.headers.get("x-real-ip") ??
-    request.headers.get("cf-connecting-ip") ?? // Cloudflare
+    request.headers.get("cf-connecting-ip") ??
     "unknown"
   );
 }
@@ -31,7 +27,6 @@ export async function POST(request: NextRequest) {
   // ── 1. Cek apakah IP sedang diblokir ───────────────────────
   const blockStatus = await isIpBlocked(ip);
   if (blockStatus.isBlocked) {
-    // Catat ke log sebagai percobaan yang diblokir
     const bodyClone = request.clone();
     let email = "unknown";
     try {
@@ -88,7 +83,6 @@ export async function POST(request: NextRequest) {
   });
 
   if (error) {
-    // Login gagal → catat log lalu cek threshold
     await logLoginAttempt({
       ip_address: ip,
       email,
@@ -96,32 +90,7 @@ export async function POST(request: NextRequest) {
       user_agent: userAgent,
     });
 
-    const { failCount, blocked } = await checkAndMitigate(ip, email);
-
-    // Hitung sisa percobaan sebelum diblokir
-    const remaining = Math.max(0, FAIL_THRESHOLD - failCount);
-
-    if (blocked) {
-      return NextResponse.json(
-        {
-          error: "Email atau password salah.",
-          warning: `IP kamu telah diblokir selama ${BLOCK_DURATION_SECONDS} detik karena terlalu banyak percobaan gagal.`,
-          blocked: true,
-        },
-        { status: 401 }
-      );
-    }
-
-    if (remaining <= WARN_THRESHOLD) {
-      return NextResponse.json(
-        {
-          error: "Email atau password salah.",
-          warning: `Peringatan: ${remaining} percobaan lagi, IP kamu akan diblokir sementara selama ${BLOCK_DURATION_SECONDS} detik.`,
-          remainingAttempts: remaining,
-        },
-        { status: 401 }
-      );
-    }
+    await checkAndMitigate(ip, email);
 
     return NextResponse.json(
       { error: "Email atau password salah." },
