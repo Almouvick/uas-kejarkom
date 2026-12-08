@@ -31,7 +31,9 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-.env*
+# .env.local dikecualikan agar bisa push ke repo (hanya untuk keperluan pengujian UAS)
+.env*.local.bak
+.env.production
 
 # vercel
 .vercel
