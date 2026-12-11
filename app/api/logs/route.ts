@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   // Ambil log terbaru
   const { data: logs, error: logsError } = await db
     .from("login_logs")
-    .select("id, ip_address, email, status, created_at")
+    .select("id, ip_address, email, status, user_agent, created_at")
     .order("created_at", { ascending: false })
     .limit(limit);
 

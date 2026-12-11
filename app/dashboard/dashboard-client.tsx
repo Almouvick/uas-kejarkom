@@ -25,6 +25,7 @@ interface LogEntry {
   ip_address: string;
   email: string;
   status: string;
+  user_agent: string | null;
   created_at: string;
 }
 
@@ -147,8 +148,8 @@ export default function DashboardClient({
       {/* Sidebar */}
       <aside className="relative z-10 hidden w-64 shrink-0 flex-col border-r border-zinc-800/40 bg-transparent p-5 lg:flex backdrop-blur-sm">
         <div className="mb-8 flex items-center gap-3 px-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 overflow-hidden">
-            <Image src="/logo.png" alt="Logo" width={28} height={28} className="object-contain" />
+          <div className="flex h-9 w-9 items-center justify-center overflow-hidden">
+            <Image src="/logo2.png" alt="Logo" width={36} height={36} className="object-contain" />
           </div>
           <div>
             <p className="text-sm font-semibold text-white">UAS Kejarkom</p>
@@ -302,26 +303,59 @@ export default function DashboardClient({
                         <th className="px-5 py-3">Waktu</th>
                         <th className="px-5 py-3">IP</th>
                         <th className="px-5 py-3">Email</th>
+                        <th className="px-5 py-3">Browser / Tool</th>
                         <th className="px-5 py-3">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-800/40">
-                      {logs.map((log) => (
-                        <tr key={log.id} className="hover:bg-zinc-800/30 transition-colors">
-                          <td className="px-5 py-3 font-mono text-xs text-zinc-400 whitespace-nowrap">
-                            {formatDate(log.created_at)}
-                          </td>
-                          <td className="px-5 py-3 font-mono text-xs text-zinc-300">
-                            {log.ip_address}
-                          </td>
-                          <td className="px-5 py-3 text-xs text-zinc-300 max-w-[160px] truncate">
-                            {log.email}
-                          </td>
-                          <td className="px-5 py-3">
-                            <StatusBadge status={log.status} />
-                          </td>
-                        </tr>
-                      ))}
+                      {logs.map((log) => {
+                        // Deteksi apakah dari script/tool otomatis
+                        const isBot =
+                          log.user_agent
+                            ? /python|curl|hydra|bot|simulator|script|go-http|java|libwww/i.test(log.user_agent)
+                            : false;
+                        const isAttack = log.status === "blocked" || (log.status === "failed" && isBot);
+
+                        return (
+                          <tr
+                            key={log.id}
+                            className={`transition-colors ${
+                              isAttack
+                                ? "bg-red-500/5 hover:bg-red-500/10 border-l-2 border-l-red-500/50"
+                                : "hover:bg-zinc-800/30"
+                            }`}
+                          >
+                            <td className="px-5 py-3 font-mono text-xs text-zinc-400 whitespace-nowrap">
+                              {formatDate(log.created_at)}
+                            </td>
+                            <td className="px-5 py-3 font-mono text-xs text-zinc-300">
+                              {log.ip_address}
+                            </td>
+                            <td className="px-5 py-3 text-xs text-zinc-300 max-w-[140px] truncate">
+                              {log.email}
+                            </td>
+                            <td className="px-5 py-3 text-xs max-w-[160px]">
+                              {log.user_agent ? (
+                                <span
+                                  className={`truncate block ${
+                                    isBot ? "text-orange-300 font-medium" : "text-zinc-500"
+                                  }`}
+                                  title={log.user_agent}
+                                >
+                                  {isBot ? "⚠ " : ""}{log.user_agent.length > 30
+                                    ? log.user_agent.slice(0, 30) + "…"
+                                    : log.user_agent}
+                                </span>
+                              ) : (
+                                <span className="text-zinc-600">—</span>
+                              )}
+                            </td>
+                            <td className="px-5 py-3">
+                              <StatusBadge status={log.status} />
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 )}

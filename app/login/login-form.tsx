@@ -76,12 +76,12 @@ export default function LoginForm() {
   return (
     <div className="w-full max-w-md rounded-2xl border border-zinc-800/80 bg-zinc-900/80 p-8 shadow-2xl shadow-black/50 backdrop-blur-xl">
       <div className="mb-6 flex flex-col items-center text-center">
-        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 overflow-hidden">
+        <div className="mb-4 flex h-16 w-16 items-center justify-center overflow-hidden">
           <Image
-            src="/logo.png"
+            src="/logo2.png"
             alt="UAS Kejarkom Logo"
-            width={48}
-            height={48}
+            width={56}
+            height={56}
             className="object-contain"
           />
         </div>
