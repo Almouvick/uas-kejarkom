@@ -24,9 +24,10 @@ export default async function LoginPage() {
         <Image
           src="/Logo UPI.png"
           alt="Logo UPI"
-          width={64}
-          height={64}
-          className="object-contain"
+          width={120}
+          height={120}
+          className="object-contain drop-shadow-lg"
+          quality={100}
         />
       </div>
 
