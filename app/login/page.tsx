@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import LoginForm from "./login-form";
+import MatrixRain from "@/app/components/matrix-rain";
 
 export const instant = false;
 
@@ -14,12 +15,19 @@ export default async function LoginPage() {
 
   return (
     <main className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden bg-zinc-950 px-4 py-12">
-      {/* Subtle radial glow */}
+      {/* Matrix Rain Background */}
+      <MatrixRain />
+
+      {/* Radial glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-3xl"
       />
-      <LoginForm />
+
+      {/* Form di atas matrix rain */}
+      <div className="relative z-10 w-full max-w-md">
+        <LoginForm />
+      </div>
     </main>
   );
 }

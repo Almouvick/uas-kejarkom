@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import {
   AlertCircle,
   CheckCircle2,
@@ -9,7 +10,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  ShieldCheck,
   User,
 } from "lucide-react";
 
@@ -76,8 +76,14 @@ export default function LoginForm() {
   return (
     <div className="w-full max-w-md rounded-2xl border border-zinc-800/80 bg-zinc-900/80 p-8 shadow-2xl shadow-black/50 backdrop-blur-xl">
       <div className="mb-6 flex flex-col items-center text-center">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-          <ShieldCheck className="h-6 w-6" />
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 overflow-hidden">
+          <Image
+            src="/logo.png"
+            alt="UAS Kejarkom Logo"
+            width={48}
+            height={48}
+            className="object-contain"
+          />
         </div>
         <h1 className="text-2xl font-semibold tracking-tight text-white">
           UAS KEJARKOM

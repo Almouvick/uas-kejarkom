@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Image from "next/image";
+import MatrixRain from "@/app/components/matrix-rain";
 import {
   Activity,
   Ban,
@@ -13,7 +15,6 @@ import {
   RefreshCw,
   Server,
   ShieldAlert,
-  ShieldCheck,
   TrendingUp,
   UserCheck,
   XCircle,
@@ -140,11 +141,14 @@ export default function DashboardClient({
 
   return (
     <div className="flex min-h-screen flex-1 bg-zinc-950 text-zinc-100">
+      {/* Matrix Rain Background */}
+      <MatrixRain />
+
       {/* Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-900/40 p-5 lg:flex">
+      <aside className="relative z-10 hidden w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-900/80 p-5 lg:flex backdrop-blur-sm">
         <div className="mb-8 flex items-center gap-3 px-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-            <ShieldCheck className="h-5 w-5" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 overflow-hidden">
+            <Image src="/logo.png" alt="Logo" width={28} height={28} className="object-contain" />
           </div>
           <div>
             <p className="text-sm font-semibold text-white">UAS Kejarkom</p>
@@ -196,7 +200,7 @@ export default function DashboardClient({
       </aside>
 
       {/* Main */}
-      <div className="flex flex-1 flex-col">
+      <div className="relative z-10 flex flex-1 flex-col backdrop-blur-sm">
         {/* Topbar */}
         <header className="flex items-center justify-between border-b border-zinc-800/80 bg-zinc-900/30 px-6 py-4 backdrop-blur">
           <div>
