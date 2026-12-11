@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import LoginForm from "./login-form";
 import MatrixRain from "@/app/components/matrix-rain";
@@ -17,6 +18,17 @@ export default async function LoginPage() {
     <main className="relative flex min-h-screen flex-1 items-center justify-center overflow-hidden bg-zinc-950 px-4 py-12">
       {/* Matrix Rain Background */}
       <MatrixRain />
+
+      {/* Logo UPI pojok kanan atas */}
+      <div className="absolute right-5 top-5 z-10">
+        <Image
+          src="/Logo UPI.png"
+          alt="Logo UPI"
+          width={64}
+          height={64}
+          className="object-contain"
+        />
+      </div>
 
       {/* Radial glow */}
       <div
