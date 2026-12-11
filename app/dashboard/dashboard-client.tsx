@@ -145,7 +145,7 @@ export default function DashboardClient({
       <MatrixRain />
 
       {/* Sidebar */}
-      <aside className="relative z-10 hidden w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-900/80 p-5 lg:flex backdrop-blur-sm">
+      <aside className="relative z-10 hidden w-64 shrink-0 flex-col border-r border-zinc-800/40 bg-transparent p-5 lg:flex backdrop-blur-sm">
         <div className="mb-8 flex items-center gap-3 px-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 overflow-hidden">
             <Image src="/logo.png" alt="Logo" width={28} height={28} className="object-contain" />
@@ -200,9 +200,9 @@ export default function DashboardClient({
       </aside>
 
       {/* Main */}
-      <div className="relative z-10 flex flex-1 flex-col backdrop-blur-sm">
+      <div className="relative z-10 flex flex-1 flex-col">
         {/* Topbar */}
-        <header className="flex items-center justify-between border-b border-zinc-800/80 bg-zinc-900/30 px-6 py-4 backdrop-blur">
+        <header className="flex items-center justify-between border-b border-zinc-800/40 bg-transparent px-6 py-4 backdrop-blur-sm">
           <div>
             <h1 className="text-lg font-semibold text-white">Dashboard</h1>
             <p className="text-xs text-zinc-400">
